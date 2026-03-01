@@ -1,0 +1,113 @@
+services:
+  app:
+    container_name: inventory-management-service
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: inventory-api-app:latest
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    environment:
+      APP_ENV: local
+      # Set to false to skip migrate/seed on startup (e.g. in CI)
+      RUN_MIGRATIONS: "true"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "php -v || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - inventory-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  web:
+    container_name: inventory-nginx-web
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - inventory-net
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  db:
+    container_name: inventory-postgres-db
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: default
+      POSTGRES_PASSWORD: secret
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U default -d inventory"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - inventory-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  redis:
+    container_name: inventory-redis-cache
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6380:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - inventory-net
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  db_data:
+    name: inventory_postgres_data
+  redis_data:
+    name: inventory_redis_data
+
+networks:
+  inventory-net:
+    name: inventory_network
+    driver: bridge

@@ -1,0 +1,282 @@
+openapi: 3.0.3
+info:
+  title: Inventory API (Warehouses)
+  version: 1.0.0
+  description: >
+    Simplified REST API to manage inventory across multiple warehouses.
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: Auth
+  - name: Inventory
+  - name: Inventory Items
+  - name: Warehouses
+  - name: Stock Transfers
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: token
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        errors:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: "null"
+    PaginationMeta:
+      type: object
+      required: [current_page, per_page, total, last_page]
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+    AuthTokenRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        device_name:
+          type: string
+          example: "postman"
+      example:
+        email: "admin@example.com"
+        password: "password"
+        device_name: "postman"
+    AuthTokenResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+    StockTransferRequest:
+      type: object
+      required: [from_warehouse_id, to_warehouse_id, inventory_item_id, quantity]
+      properties:
+        from_warehouse_id:
+          type: integer
+        to_warehouse_id:
+          type: integer
+        inventory_item_id:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+        idempotency_key:
+          type: string
+          nullable: true
+      example:
+        from_warehouse_id: 1
+        to_warehouse_id: 2
+        inventory_item_id: 1
+        quantity: 3
+        idempotency_key: "demo-transfer-1"
+    StockTransferResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id:
+              type: integer
+            from_warehouse_id:
+              type: integer
+            to_warehouse_id:
+              type: integer
+            inventory_item_id:
+              type: integer
+            quantity:
+              type: integer
+
+paths:
+  /auth/token:
+    post:
+      tags: [Auth]
+      summary: Create a Sanctum token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthTokenRequest"
+            example:
+              email: "admin@example.com"
+              password: "password"
+              device_name: "postman"
+      responses:
+        "200":
+          description: Token created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /inventory:
+    get:
+      tags: [Inventory]
+      summary: Paginated inventory list (all warehouses or filtered)
+      parameters:
+        - in: query
+          name: warehouse_id
+          schema: { type: integer }
+        - in: query
+          name: inventory_item_id
+          schema: { type: integer }
+        - in: query
+          name: sku
+          schema: { type: string }
+        - in: query
+          name: name
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Inventory list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {}
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+
+  /inventory-items:
+    get:
+      tags: [Inventory Items]
+      summary: Paginated inventory items with search
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: min_price_cents
+          schema: { type: integer }
+        - in: query
+          name: max_price_cents
+          schema: { type: integer }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Inventory items list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {}
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+
+  /warehouses/{warehouseId}/inventory:
+    get:
+      tags: [Warehouses]
+      summary: Paginated inventory for a specific warehouse (cached)
+      parameters:
+        - in: path
+          name: warehouseId
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Warehouse inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {}
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+
+  /stock-transfers:
+    post:
+      tags: [Stock Transfers]
+      summary: Transfer stock between warehouses
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockTransferRequest"
+            example:
+              from_warehouse_id: 1
+              to_warehouse_id: 2
+              inventory_item_id: 1
+              quantity: 3
+              idempotency_key: "demo-transfer-1"
+      responses:
+        "201":
+          description: Transfer created (or idempotent replay)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTransferResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Domain invariant violation / validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+

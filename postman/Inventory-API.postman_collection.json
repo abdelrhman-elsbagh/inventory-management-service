@@ -1,0 +1,152 @@
+{
+  "info": {
+    "_postman_id": "c7c0db10-7f36-4c77-9b45-4f1f4b6c2b2a",
+    "name": "Inventory API (Warehouses)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "email", "value": "admin@example.com" },
+    { "key": "password", "value": "password" },
+    { "key": "from_warehouse_id", "value": "1" },
+    { "key": "to_warehouse_id", "value": "2" },
+    { "key": "inventory_item_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Create Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/token", "host": ["{{base_url}}"], "path": ["auth", "token"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"device_name\": \"postman\"\n}\n"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Inventory",
+      "item": [
+        {
+          "name": "GET /inventory",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/inventory?per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["inventory"],
+              "query": [{ "key": "per_page", "value": "15" }]
+            }
+          }
+        },
+        {
+          "name": "GET /inventory (filter by warehouse_id)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/inventory?warehouse_id={{from_warehouse_id}}&per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["inventory"],
+              "query": [
+                { "key": "warehouse_id", "value": "{{from_warehouse_id}}" },
+                { "key": "per_page", "value": "15" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory Items",
+      "item": [
+        {
+          "name": "GET /inventory-items",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/inventory-items?per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["inventory-items"],
+              "query": [{ "key": "per_page", "value": "15" }]
+            }
+          }
+        },
+        {
+          "name": "GET /inventory-items (search)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/inventory-items?q=e&min_price_cents=100&max_price_cents=100000&per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["inventory-items"],
+              "query": [
+                { "key": "q", "value": "e" },
+                { "key": "min_price_cents", "value": "100" },
+                { "key": "max_price_cents", "value": "100000" },
+                { "key": "per_page", "value": "15" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Warehouses",
+      "item": [
+        {
+          "name": "GET /warehouses/{id}/inventory",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/warehouses/{{from_warehouse_id}}/inventory",
+              "host": ["{{base_url}}"],
+              "path": ["warehouses", "{{from_warehouse_id}}", "inventory"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stock Transfers",
+      "item": [
+        {
+          "name": "POST /stock-transfers (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/stock-transfers", "host": ["{{base_url}}"], "path": ["stock-transfers"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_warehouse_id\": {{from_warehouse_id}},\n  \"to_warehouse_id\": {{to_warehouse_id}},\n  \"inventory_item_id\": {{inventory_item_id}},\n  \"quantity\": 1,\n  \"idempotency_key\": \"postman-demo-1\"\n}\n"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+

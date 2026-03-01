@@ -1,0 +1,42 @@
+# Environment
+.env
+.env.backup
+.env.local
+.env.*.local
+.env.production
+
+# Dependencies
+/vendor
+/node_modules
+
+# Build & cache
+/public/build
+/public/hot
+/public/storage
+/coverage
+/build
+.phpunit.result.cache
+.phpunit.cache
+/storage/*.key
+/storage/pail
+
+# IDE & editors
+/.cursor
+/.fleet
+/.idea
+/.nova
+/.phpactor.json
+/.vscode
+/.zed
+
+# Composer
+/auth.json
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Local config
+Homestead.json
+Homestead.yaml
